@@ -1,5 +1,6 @@
-| 1. Git and GitHub | Yes | Not needed |
+| 1. Git and GitHub | Yes | Not needed | # Step 00: Readiness check notes
 
+Reading TypeScript | Yes, with practice | Extra practice questions with Claude
 Name: Rashid Mahmood Sajid
 Date: 18 December 2026
 
