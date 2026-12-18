@@ -1,4 +1,4 @@
-# Step 00: Readiness check notes
+| 1. Git and GitHub | Yes | Not needed |
 
 Name: Rashid Mahmood Sajid
 Date: 18 December 2026
