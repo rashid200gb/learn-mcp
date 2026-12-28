@@ -1,5 +1,5 @@
-import { exports } from "cloudflare:workers";
-import { expect, it } from "vite-plus/test";
+import { env, exports } from "cloudflare:workers";
+import { expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
 // The part of a tools/call reply that these tests read.
@@ -162,16 +162,83 @@ it("saves the longest allowed note in Urdu and emoji", async () => {
 	expect((await readText("list_notes", { customer })).text).toContain(id);
 });
 
+const goodNote = { customer: "Ali", type: "call", text: "Hello" };
+
 it.each([
-	{ problem: "a blank customer", args: { customer: "  ", type: "call", text: "Hello" } },
-	{ problem: "an unknown type", args: { customer: "Ali", type: "email", text: "Hello" } },
-	{ problem: "a missing text", args: { customer: "Ali", type: "call" } },
+	{
+		problem: "a blank customer",
+		tool: "create_note",
+		args: { ...goodNote, customer: " " },
+		help: "ask the user",
+	},
+	{
+		problem: "an unknown type",
+		tool: "create_note",
+		args: { ...goodNote, type: "email" },
+		help: "call, visit, order, other",
+	},
+	{
+		problem: "a missing text",
+		tool: "create_note",
+		args: { customer: "Ali", type: "call" },
+		help: "Give the text",
+	},
 	{
 		problem: "a text that is too long",
-		args: { customer: "Ali", type: "call", text: "a".repeat(1001) },
+		tool: "create_note",
+		args: { ...goodNote, text: "a".repeat(1001) },
+		help: "save it as two notes",
 	},
-])("rejects $problem", async ({ args }) => {
-	expect(await readText("create_note", args)).toMatchObject({ isError: true });
+	{ problem: "a misspelled field", tool: "list_notes", args: { client: "Ali" }, help: "client" },
+	{
+		problem: "a limit that is too high",
+		tool: "list_notes",
+		args: { limit: 500 },
+		help: "from 1 to 50",
+	},
+	{
+		problem: "an ID that isn't an ID",
+		tool: "get_note",
+		args: { id: "5" },
+		help: "Use list_notes",
+	},
+	{
+		problem: "an ID that no note has",
+		tool: "delete_note",
+		args: { id: "8201542551964-eb969a00" },
+		help: "Use list_notes",
+	},
+])("explains how to fix $problem", async ({ tool, args, help }) => {
+	const { isError, text } = await readText(tool, args);
+	expect(isError).toBe(true);
+	expect(text).toContain(help);
+});
+
+it.each([
+	{ tool: "list_notes", method: "list", args: {}, help: "Try once more" },
+	{
+		tool: "get_note",
+		method: "get",
+		args: { id: "8201542551964-eb969a00" },
+		help: "Try once more",
+	},
+	{ tool: "create_note", method: "put", args: goodNote, help: "Use list_notes to check" },
+	{
+		tool: "delete_note",
+		method: "get",
+		args: { id: "8201542551964-eb969a00" },
+		help: "Use list_notes to check",
+	},
+] as const)("$tool stays clear when the storage fails", async ({ tool, method, args, help }) => {
+	const log = vi.spyOn(console, "error").mockImplementation(() => {});
+	const broken = vi.spyOn(env.NOTES, method).mockRejectedValue(new Error("secret detail"));
+	const { isError, text } = await readText(tool, args);
+	broken.mockRestore();
+	log.mockRestore();
+
+	expect(isError).toBe(true);
+	expect(text).toContain(help);
+	expect(text).not.toContain("secret detail");
 });
 
 it("returns the same facts as structured data", async () => {
