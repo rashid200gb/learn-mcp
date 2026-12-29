@@ -67,7 +67,8 @@ const deletesData = {
 	openWorldHint: false,
 };
 
-export function registerNoteTools(server: McpServer, kv: KVNamespace): void {
+// `onChange` runs after a note is saved or deleted, never after a failed try.
+export function registerNoteTools(server: McpServer, kv: KVNamespace, onChange: () => void): void {
 	server.registerTool(
 		"list_notes",
 		{
@@ -184,6 +185,7 @@ export function registerNoteTools(server: McpServer, kv: KVNamespace): void {
 		async (input) => {
 			try {
 				const note = await saveNote(kv, input);
+				onChange();
 				return {
 					...reply(`Saved a ${note.type} note for ${note.customer}. Its ID is ${note.id}.`),
 					structuredContent: { note },
@@ -215,6 +217,7 @@ export function registerNoteTools(server: McpServer, kv: KVNamespace): void {
 					return notFound(id);
 				}
 				await removeNote(kv, id);
+				onChange();
 				return {
 					...reply(`Deleted the ${note.type} note for ${note.customer} (${id}).`),
 					structuredContent: { deleted_id: id },
